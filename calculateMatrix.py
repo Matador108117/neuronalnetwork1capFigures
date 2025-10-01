@@ -2,52 +2,19 @@
 import ast
 
 def load_matrix_from_txt(path):
+    mat = []
     with open(path, "r", encoding="utf-8") as f:
-        lines = f.readlines()
-
-    lines = [ln.rstrip("\n\r") for ln in lines]
-    non_empty = [ln for ln in lines if ln.strip() != ""]
-
-    if len(non_empty) == 1:
-        s = non_empty[0].strip()
-        try:
-            mat = ast.literal_eval(s)
-        except Exception as e:
-            raise ValueError(f"Error parseando archivo como lista completa: {e}\nContenido repr: {repr(s)}")
-        if isinstance(mat, list) and mat and isinstance(mat[0], list):
-            return [[int(x) for x in row] for row in mat]
-        elif isinstance(mat, list):
-            return [int(x) for x in mat]
-        else:
-            raise ValueError("Formato inesperado: la línea única no devolvió una lista.")
-
-    rows = []
-    for idx, raw in enumerate(non_empty):
-        line = raw.strip()
-        if line.endswith(","):
-            line = line[:-1].rstrip()
-        if not (line.startswith("[") and line.endswith("]")):
-            line = "[" + line.strip("[] ") + "]"
-        try:
-            parsed = ast.literal_eval(line)
-        except Exception as e:
-            raise ValueError(
-                f"Error parseando la línea {idx+1} del archivo '{path}': {e}\n"
-                f"Contenido (raw): {repr(raw)}\n"
-                f"Contenido (limpio): {repr(line)}"
-            )
-        if isinstance(parsed, list):
-            try:
-                parsed = [int(x) for x in parsed]
-            except Exception:
-                raise ValueError(f"Elementos de la fila {idx+1} no son convertibles a int: {parsed}")
-            rows.append(parsed)
-        else:
-            raise ValueError(f"La fila {idx+1} no es una lista luego de parsear: {parsed}")
-
-    if len(rows) == 1:
-        return rows[0]
-    return rows
+        for raw in f:
+            line = raw.strip()
+            if not line:
+                continue
+            if "," in line:
+                parts = [p.strip() for p in line.split(",") if p.strip() != ""]
+            else:
+                parts = [p.strip() for p in line.split() if p.strip() != ""]
+            row = [int(x) for x in parts]
+            mat.append(row)
+    return mat
 
 
 def deleteZeros(matrix):
@@ -62,7 +29,6 @@ def deleteZeros(matrix):
     return matrix
 
 def flatten(m):
-    """Aplana 2D -> 1D; si ya es 1D la devuelve copia."""
     if not isinstance(m, list) or not m:
         return []
     if not isinstance(m[0], list):
@@ -73,9 +39,8 @@ def flatten(m):
     return out
 
 def weigh_pattern_to_weights(pattern):
-    """Dado un patrón (2D o 1D) construye W = p outer p (NxN)."""
     if isinstance(pattern[0], list):
-        vec = flatten(deleteZeros([row[:] for row in pattern]))  # copia, normalize
+        vec = flatten(deleteZeros([row[:] for row in pattern]))  
     else:
         vec = deleteZeros(list(pattern))
     N = len(vec)
@@ -92,14 +57,13 @@ def sum_weights(list_of_weights):
     S = [[0]*N for _ in range(N)]
     for W in list_of_weights:
         if len(W) != N or any(len(row) != N for row in W):
-            raise ValueError("Matrices de pesos con tamaños inconsistentes")
+            return None
         for i in range(N):
             for j in range(N):
                 S[i][j] += W[i][j]
     return S
 
 def zerodiagonal(matrix):
-    """Pone diagonal a 0 si es cuadrada."""
     if isinstance(matrix[0], list):
         n = len(matrix)
         if all(len(row) == n for row in matrix):
@@ -108,7 +72,6 @@ def zerodiagonal(matrix):
             return matrix
     return None
 
-# ---------- multiplicación y transformación ----------
 def mulMatrix(A, B):
     A_is_vec = not isinstance(A[0], list)
     B_is_vec = not isinstance(B[0], list)
@@ -121,7 +84,7 @@ def mulMatrix(A, B):
     m, n = len(A), len(A[0])
     n2, p = len(B), len(B[0])
     if n != n2:
-        raise ValueError("Multiplicacion no posible: inner dims no coinciden")
+        raise ValueError("Multiplicacion no posible")
 
     C = []
     for i in range(m):
@@ -160,7 +123,7 @@ def funtionTrasformation(matrix):
 
 def checkpattern(state_vec, weight_matrix, max_iters=1000):
     if not isinstance(state_vec, list) or not isinstance(weight_matrix, list):
-        raise ValueError("Tipos inválidos en checkpattern")
+       return None
     s = list(state_vec)
     if isinstance(weight_matrix[0], list):
         N = len(weight_matrix)
@@ -171,12 +134,16 @@ def checkpattern(state_vec, weight_matrix, max_iters=1000):
     prev = None
     for it in range(max_iters):
         prod = mulMatrix(s, weight_matrix)     
+        print("intento:",it)
+        print(prod)
         transformed = funtionTrasformation(list(prod))
         print(transformed)
         if transformed == s or transformed == prev:
+            print("final\n",transformed)
             return transformed
         prev = s
         s = transformed
+    print("final\n",transformed)
     return s  
 
 
@@ -188,22 +155,20 @@ for p in files:
     try:
         mat = load_matrix_from_txt(p)
         patterns.append(mat)
-        print(f"Cargado {p}: {len(flatten(mat))} elementos")
     except Exception as e:
-        print(f"Error cargando {p}: {e}")
         raise
 
-weights = [weigh_pattern_to_weights(mat) for mat in patterns]
+weights = []
+for mat in patterns:
+    resultado = weigh_pattern_to_weights(mat)
+    weights.append(resultado)
 
 W_sum = sum_weights(weights)
 W_sum = zerodiagonal(W_sum)
-print("Matriz de pesos total (resumen):")
-print(f"Dimension: {len(W_sum)}x{len(W_sum)}")
-
 prueba = flatten(patterns[0])
 prueba = deleteZeros(prueba)
-print("Vector de prueba (flattened):")
-print(prueba)
+print("prueba de calculo",prueba) # 0 es "agua" en los archivos txt
+
 
 try:
     resultado = checkpattern(prueba, W_sum)
